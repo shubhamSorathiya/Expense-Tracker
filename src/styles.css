@@ -1,0 +1,218 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ---------------------------------------------------------------------------
+   Design tokens.
+   Neutral surfaces carry the whole UI; colour is reserved for meaning only —
+   green = money in, red = money out, and the validated categorical ramp for
+   category identity in charts. Nothing else is tinted.
+---------------------------------------------------------------------------- */
+:root {
+  /* Surfaces (light) */
+  --page: #f4f4f3;
+  --surface: #ffffff;
+  --surface-2: #f0f0ee;
+  --surface-3: #e7e7e4;
+  --overlay: rgba(28, 28, 26, 0.45);
+
+  /* Ink */
+  --ink: #16161a;
+  --ink-2: #5c5c63;
+  --ink-3: #8d8d95;
+
+  /* Lines */
+  --line: rgba(16, 16, 20, 0.09);
+  --line-strong: rgba(16, 16, 20, 0.16);
+
+  /* Semantic money colours */
+  --cash-in: #0a8c1d;
+  --cash-in-bg: rgba(10, 172, 35, 0.12);
+  --cash-out: #cf3435;
+  --cash-out-bg: rgba(220, 60, 61, 0.11);
+
+  /* Accent (interactive, non-semantic) */
+  --accent: #16161a;
+  --accent-ink: #ffffff;
+
+  /* Chart chrome */
+  --grid: #e7e7e4;
+  --baseline: #c9c9c4;
+
+  /* Categorical ramp — validated (light, surface #ffffff) */
+  --cat-1: #257de0;
+  --cat-2: #f47230;
+  --cat-3: #00b894;
+  --cat-4: #f2a600;
+  --cat-5: #ee7fac;
+  --cat-6: #008a17;
+  --cat-7: #6a4ce2;
+  --cat-8: #ec4647;
+  --cat-other: #8d8d95;
+
+  --shadow-sheet: 0 -8px 40px rgba(0, 0, 0, 0.14);
+  --shadow-card: 0 1px 2px rgba(16, 16, 20, 0.04), 0 8px 24px rgba(16, 16, 20, 0.05);
+  --shadow-float: 0 6px 28px rgba(16, 16, 20, 0.16);
+}
+
+[data-theme="dark"] {
+  --page: #0a0a0a;
+  --surface: #161616;
+  --surface-2: #202020;
+  --surface-3: #2b2b2b;
+  --overlay: rgba(0, 0, 0, 0.62);
+
+  --ink: #f2f2f0;
+  --ink-2: #a0a09c;
+  --ink-3: #6f6f6b;
+
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
+
+  --cash-in: #35c24a;
+  --cash-in-bg: rgba(10, 172, 35, 0.16);
+  --cash-out: #ff5a5c;
+  --cash-out-bg: rgba(220, 60, 61, 0.16);
+
+  --accent: #f2f2f0;
+  --accent-ink: #0a0a0a;
+
+  --grid: #272727;
+  --baseline: #3d3d3d;
+
+  /* Categorical ramp — validated (dark, surface #161616) */
+  --cat-1: #338ced;
+  --cat-2: #e76624;
+  --cat-3: #00a888;
+  --cat-4: #d28e05;
+  --cat-5: #e24d8b;
+  --cat-6: #0aac23;
+  --cat-7: #9887ef;
+  --cat-8: #eb6263;
+  --cat-other: #6f6f6b;
+
+  --shadow-sheet: 0 -8px 40px rgba(0, 0, 0, 0.6);
+  --shadow-card: none;
+  --shadow-float: 0 6px 28px rgba(0, 0, 0, 0.5);
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-overlay: var(--overlay);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-cash-in: var(--cash-in);
+  --color-cash-in-bg: var(--cash-in-bg);
+  --color-cash-out: var(--cash-out);
+  --color-cash-out-bg: var(--cash-out-bg);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-grid: var(--grid);
+  --color-baseline: var(--baseline);
+
+  --radius-card: 1.5rem;
+  --radius-row: 1.125rem;
+  --radius-field: 1rem;
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
+
+/* ---------------------------------------------------------------------------
+   Base + custom utilities.
+
+   These MUST sit inside @layer, not alongside it. Unlayered CSS outranks every
+   layered rule, so an unlayered `button { color: inherit }` quietly beats
+   `text-accent-ink` on every button in the app — which is exactly how the FAB
+   ended up with a white icon on a white circle.
+---------------------------------------------------------------------------- */
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    background: var(--page);
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    background: var(--page);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overscroll-behavior-y: none;
+  }
+
+  #root {
+    min-height: 100dvh;
+  }
+
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    font: inherit;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  ::selection {
+    background: var(--ink);
+    color: var(--page);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+}
+
+@layer utilities {
+  /* Hide scrollbars but keep scrolling */
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Numerals that must line up vertically (table rows, axis ticks) */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Safe-area helpers for an installed PWA on notched devices */
+  .pb-safe {
+    padding-bottom: max(env(safe-area-inset-bottom), 0px);
+  }
+  .pt-safe {
+    padding-top: max(env(safe-area-inset-top), 0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
