@@ -1,7 +1,11 @@
 # Builds the app and publishes it to GitHub Pages on every push to main.
 #
-# No manual setup needed: the configure-pages step below switches Pages on
-# and points it at GitHub Actions. The app uses relative asset paths and hash
+# One-time setup, once per repo: Settings -> Pages -> Build and deployment ->
+# Source: "GitHub Actions". The workflow token can deploy to Pages but cannot
+# create the Pages site (that needs repo-admin rights), so this switch has to
+# be thrown by hand exactly once.
+#
+# Nothing else to configure: the app uses relative asset paths and hash
 # routing, so it works from /<repo-name>/ with no rewrite rules and no
 # base-path edits.
 name: Deploy to GitHub Pages
@@ -35,11 +39,7 @@ jobs:
       - run: npm run test
       - run: npm run build
 
-      # enablement: true lets this step switch Pages on by itself (the job has
-      # pages: write), so the repo needs no manual Settings -> Pages change.
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
