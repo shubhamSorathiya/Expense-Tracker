@@ -494,3 +494,112 @@ describe('write durability', () => {
     expect(listCollections(e)).toHaveLength(0);
   });
 });
+
+describe('nested transactions', () => {
+  it('lets a transaction contain another one', async () => {
+    const e = await freshEngine();
+    const id = e.tx(() => {
+      const cid = createCollection(e, { name: 'Outer', icon: 'tag', color: 'cat-1' });
+      // createRecord/deleteRecord open transactions of their own.
+      const rid = createRecord(e, {
+        collectionId: cid,
+        type: 'out',
+        amountMinor: 100,
+        description: 'inner',
+        occurredAt: NOW,
+      });
+      deleteRecord(e, rid);
+      return cid;
+    });
+    expect(listCollections(e).map((c) => c.id)).toContain(id);
+    expect(countRecords(e, F(), NOW)).toBe(0);
+  });
+
+  it('rolls the whole nest back when an inner step fails', async () => {
+    const e = await freshEngine();
+    expect(() =>
+      e.tx(() => {
+        createCollection(e, { name: 'Kept?', icon: 'tag', color: 'cat-1' });
+        e.tx(() => {
+          createCollection(e, { name: 'Also kept?', icon: 'tag', color: 'cat-1' });
+          throw new Error('inner boom');
+        });
+      }),
+    ).toThrow('inner boom');
+    expect(listCollections(e)).toHaveLength(0);
+  });
+
+  it('notifies once for the outermost transaction only', async () => {
+    const e = await freshEngine();
+    let notifications = 0;
+    e.subscribe(() => {
+      notifications += 1;
+    });
+    e.tx(() => {
+      e.tx(() => {
+        createCollection(e, { name: 'A', icon: 'tag', color: 'cat-1' });
+      });
+      e.tx(() => {
+        createCollection(e, { name: 'B', icon: 'tag', color: 'cat-1' });
+      });
+    });
+    expect(notifications).toBe(1);
+  });
+});
+
+describe('migration to stable built-in ids', () => {
+  it('remaps an old install without detaching its records', async () => {
+    const adapter = memoryAdapter();
+    const first = await freshEngine(adapter);
+    first.tx(() => {
+      for (const c of PREBUILT_COLLECTIONS) createCollection(first, c);
+    });
+
+    const food = listCollections(first).find((c) => c.name === 'Food & Dining')!;
+    expect(food.id).toBe('col_builtin_food');
+
+    for (let i = 0; i < 5; i += 1) {
+      createRecord(first, {
+        collectionId: food.id,
+        type: 'out',
+        amountMinor: 100 * (i + 1),
+        description: `old ${i}`,
+        occurredAt: NOW,
+      });
+    }
+
+    // Rewind to how a pre-v3 device looked: a random id for the built-in.
+    first.tx(() => {
+      first.run('PRAGMA defer_foreign_keys = ON');
+      first.run("UPDATE records SET collection_id = 'col_legacy_random' WHERE collection_id = 'col_builtin_food'");
+      first.run("UPDATE collections SET id = 'col_legacy_random' WHERE id = 'col_builtin_food'");
+    });
+    first.run('PRAGMA user_version = 2');
+    await first.flush();
+    first.close();
+
+    // Re-opening runs migration 3.
+    const second = await freshEngine(adapter);
+
+    const after = listCollections(second).find((c) => c.name === 'Food & Dining')!;
+    expect(after.id).toBe('col_builtin_food');
+    expect(listCollections(second).filter((c) => c.name === 'Food & Dining')).toHaveLength(1);
+
+    const rows = listRecords(second, F({ collectionId: 'col_builtin_food' }), { now: NOW });
+    expect(rows).toHaveLength(5);
+    expect(rows.every((r) => r.collectionName === 'Food & Dining')).toBe(true);
+    expect(countRecords(second, F(), NOW)).toBe(5);
+  });
+
+  it('leaves a user-made collection with the same name alone', async () => {
+    const adapter = memoryAdapter();
+    const first = await freshEngine(adapter);
+    const mine = createCollection(first, { name: 'Side hustle', icon: 'tag', color: 'cat-1', kind: 'owned' });
+    first.run('PRAGMA user_version = 2');
+    await first.flush();
+    first.close();
+
+    const second = await freshEngine(adapter);
+    expect(listCollections(second).find((c) => c.id === mine)?.name).toBe('Side hustle');
+  });
+});

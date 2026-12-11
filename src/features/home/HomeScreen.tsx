@@ -13,6 +13,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { useDb, useNow, useQuery } from '../../store/db';
 import { useFilters, useSheets } from '../../store/ui';
 import { useDeleteRecord } from '../records/useDeleteRecord';
+import { BackupNudge } from '../sync/BackupNudge';
 import { countRecords, listRecords, totals as computeTotals } from '../../data/repo';
 import { periodLabel } from '../../domain/period';
 import { countActiveFilters } from '../../domain/types';
@@ -61,6 +62,8 @@ export function HomeScreen() {
           filtered={activeCount > 0}
           onOpenSummary={() => setSummaryOpen(true)}
         />
+
+        <BackupNudge recordCount={hasAny} />
 
         <div className="mt-7">
           <SectionTitle

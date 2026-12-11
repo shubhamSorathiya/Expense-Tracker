@@ -14,11 +14,16 @@ import { RecordEditorSheet } from './features/records/RecordEditorSheet';
 import { RecordDetailsSheet } from './features/records/RecordDetailsSheet';
 import { DeleteRecordDialog } from './features/records/useDeleteRecord';
 import { SettingsSheet } from './features/settings/SettingsSheet';
+import { SyncSheet } from './features/sync/SyncSheet';
 import { Onboarding } from './features/onboarding/Onboarding';
 import { useDb } from './store/db';
+import { useSheets } from './store/ui';
+import { startSync } from './store/sync';
 
 export default function App() {
   const status = useDb((s) => s.status);
+  const syncOpen = useSheets((s) => s.syncOpen);
+  const closeSync = useSheets((s) => s.closeSync);
   const error = useDb((s) => s.error);
   const onboarded = useDb((s) => s.onboarded);
   const init = useDb((s) => s.init);
@@ -26,6 +31,19 @@ export default function App() {
   useEffect(() => {
     void init();
   }, [init]);
+
+  // Ask the browser not to evict the database on its own. This does not
+  // survive the user deliberately clearing site data — only the Sheet backup
+  // does — but it stops the silent eviction that happens under storage
+  // pressure, which is the failure nobody sees coming.
+  useEffect(() => {
+    if (navigator.storage?.persist) void navigator.storage.persist().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (status !== 'ready') return;
+    return startSync();
+  }, [status]);
 
   if (status === 'error') {
     return (
@@ -73,6 +91,7 @@ export default function App() {
       <RecordDetailsSheet />
       <CollectionEditorSheet />
       <SettingsSheet />
+      <SyncSheet open={syncOpen} onClose={closeSync} />
       <DeleteRecordDialog />
       <Toaster />
     </HashRouter>

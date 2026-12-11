@@ -220,12 +220,23 @@ export function updateRecord(engine: Engine, id: string, input: NewRecord): void
 export function deleteRecord(engine: Engine, id: string): TxRecordView | null {
   const existing = getRecord(engine, id);
   if (!existing) return null;
-  engine.run('DELETE FROM records WHERE id = :id', { ':id': id });
+  engine.tx(() => {
+    engine.run('DELETE FROM records WHERE id = :id', { ':id': id });
+    tombstone(engine, 'record', id);
+  });
   return existing;
 }
 
 /** Re-insert a deleted record with its original id — powers Undo on the toast. */
 export function restoreRecord(engine: Engine, record: TxRecord): void {
+  engine.tx(() => {
+    restoreRecordRow(engine, record);
+    // Clear the tombstone, or the next sync would delete it again.
+    untombstone(engine, 'record', record.id);
+  });
+}
+
+function restoreRecordRow(engine: Engine, record: TxRecord): void {
   engine.run(
     /* sql */ `
       INSERT OR REPLACE INTO records
@@ -243,6 +254,41 @@ export function restoreRecord(engine: Engine, record: TxRecord): void {
       ':updatedAt': record.updatedAt,
     },
   );
+}
+
+// ----- tombstones ------------------------------------------------------------
+
+export type SyncEntity = 'record' | 'collection';
+
+/**
+ * Note that a row was deleted.
+ *
+ * Rows are still hard-deleted from their own table, so nothing elsewhere in
+ * the app has to remember to filter them out. This log exists purely so a
+ * delete can travel to the Sheet and on to another device — without it, the
+ * next pull would hand the deleted row straight back.
+ */
+export function tombstone(engine: Engine, entity: SyncEntity, id: string, at = Date.now()): void {
+  engine.run(
+    `INSERT INTO deleted_rows (entity, entity_id, deleted_at) VALUES (:e, :id, :at)
+     ON CONFLICT(entity, entity_id) DO UPDATE SET deleted_at = excluded.deleted_at`,
+    { ':e': entity, ':id': id, ':at': at },
+  );
+}
+
+export function untombstone(engine: Engine, entity: SyncEntity, id: string): void {
+  engine.run('DELETE FROM deleted_rows WHERE entity = :e AND entity_id = :id', {
+    ':e': entity,
+    ':id': id,
+  });
+}
+
+export function isTombstoned(engine: Engine, entity: SyncEntity, id: string): number | null {
+  const row = engine.get<{ deleted_at: number }>(
+    'SELECT deleted_at FROM deleted_rows WHERE entity = :e AND entity_id = :id',
+    { ':e': entity, ':id': id },
+  );
+  return row?.deleted_at ?? null;
 }
 
 // ----- analysis --------------------------------------------------------------
@@ -456,12 +502,13 @@ function nameTaken(engine: Engine, name: string, exceptId?: string): boolean {
 
 export function createCollection(
   engine: Engine,
-  input: { name: string; icon: string; color: CatColor; kind?: CollectionKind },
+  input: { name: string; icon: string; color: CatColor; kind?: CollectionKind; id?: string },
 ): string {
   const name = input.name.trim();
   if (nameTaken(engine, name)) throw new DuplicateCollectionError(name);
 
-  const id = uid('col');
+  // Built-in collections pass their own fixed id so every device agrees.
+  const id = input.id ?? uid('col');
   const now = Date.now();
   const next = engine.get<{ n: number }>('SELECT COALESCE(MAX(sort_order), 0) + 1 AS n FROM collections');
   engine.run(
@@ -503,7 +550,10 @@ export function deleteCollection(engine: Engine, id: string): void {
     { ':id': id },
   );
   if ((row?.n ?? 0) > 0) throw new CollectionInUseError(row!.n);
-  engine.run('DELETE FROM collections WHERE id = :id', { ':id': id });
+  engine.tx(() => {
+    engine.run('DELETE FROM collections WHERE id = :id', { ':id': id });
+    tombstone(engine, 'collection', id);
+  });
 }
 
 /**
@@ -537,6 +587,31 @@ export function setSetting(engine: Engine, key: string, value: string): void {
     'INSERT INTO settings (key, value) VALUES (:key, :value) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
     { ':key': key, ':value': value },
   );
+}
+
+// ----- sync state ------------------------------------------------------------
+
+export function getSyncState(engine: Engine, key: string): string | null {
+  const row = engine.get<{ value: string }>('SELECT value FROM sync_state WHERE key = :key', {
+    ':key': key,
+  });
+  return row?.value ?? null;
+}
+
+export function setSyncState(engine: Engine, key: string, value: string): void {
+  engine.run(
+    'INSERT INTO sync_state (key, value) VALUES (:key, :value) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    { ':key': key, ':value': value },
+  );
+}
+
+export function clearSyncState(engine: Engine): void {
+  engine.run('DELETE FROM sync_state');
+}
+
+export function allSyncState(engine: Engine): Record<string, string> {
+  const rows = engine.all<{ key: string; value: string }>('SELECT key, value FROM sync_state');
+  return Object.fromEntries(rows.map((r) => [r.key, r.value]));
 }
 
 export function allSettings(engine: Engine): Record<string, string> {

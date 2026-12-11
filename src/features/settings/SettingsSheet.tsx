@@ -11,11 +11,13 @@ import {
   IconTrash,
   IconUpload,
   IconWarning,
+  IconCloud,
 } from '../../components/ui/icons-ui';
 import { CURRENCIES } from '../../domain/money';
 import { loadDemoData } from '../../domain/demo';
 import { exportDatabase, importDatabase, useDb, useMutate } from '../../store/db';
 import { toast, useSheets, useTheme, type ThemePref } from '../../store/ui';
+import { useSync } from '../../store/sync';
 
 export function SettingsSheet() {
   const open = useSheets((s) => s.settingsOpen);
@@ -35,6 +37,9 @@ export function SettingsSheet() {
   const avatarInput = useRef<HTMLInputElement>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [busy, setBusy] = useState(false);
+  const openSyncSheet = useSheets((s) => s.openSync);
+  const syncStatus = useSync((s) => s.status);
+  const lastSyncAt = useSync((s) => s.lastSyncAt);
 
   const onPickBackup = async (file: File | undefined) => {
     if (!file) return;
@@ -144,6 +149,29 @@ export function SettingsSheet() {
             <p className="mt-2.5 text-[12px] text-ink-3">
               Changes how amounts are shown. Existing records keep their value.
             </p>
+          </Section>
+
+          <Section title="Backup &amp; sync">
+            <Row
+              icon={<IconCloud size={18} />}
+              title="Google Sheets backup"
+              body={
+                syncStatus === 'off'
+                  ? 'Not connected — your data lives only on this device'
+                  : syncStatus === 'error'
+                    ? 'Connected, but the last sync failed'
+                    : syncStatus === 'offline'
+                      ? 'Connected — offline, changes are queued'
+                      : lastSyncAt
+                        ? `Connected — last synced ${new Date(lastSyncAt).toLocaleString()}`
+                        : 'Connected'
+              }
+              tone={syncStatus === 'off' || syncStatus === 'error' ? 'var(--cash-out)' : undefined}
+              onClick={() => {
+                close();
+                openSyncSheet();
+              }}
+            />
           </Section>
 
           <Section title="Your data">

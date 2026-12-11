@@ -112,6 +112,7 @@ import type { Collection, RecordType, TxRecordView } from '../domain/types';
 interface SheetState {
   addEntryOpen: boolean;
   settingsOpen: boolean;
+  syncOpen: boolean;
   recordDetails: TxRecordView | null;
   recordEditor: {
     open: boolean;
@@ -124,6 +125,8 @@ interface SheetState {
   closeAddEntry: () => void;
   openSettings: () => void;
   closeSettings: () => void;
+  openSync: () => void;
+  closeSync: () => void;
   openRecordDetails: (record: TxRecordView) => void;
   closeRecordDetails: () => void;
   openRecordEditor: (opts?: {
@@ -139,6 +142,7 @@ interface SheetState {
 export const useSheets = create<SheetState>((set) => ({
   addEntryOpen: false,
   settingsOpen: false,
+  syncOpen: false,
   recordDetails: null,
   recordEditor: { open: false, record: null, defaults: {} },
   collectionEditor: { open: false, collection: null },
@@ -147,6 +151,8 @@ export const useSheets = create<SheetState>((set) => ({
   closeAddEntry: () => set({ addEntryOpen: false }),
   openSettings: () => set({ settingsOpen: true }),
   closeSettings: () => set({ settingsOpen: false }),
+  openSync: () => set({ syncOpen: true }),
+  closeSync: () => set({ syncOpen: false }),
   openRecordDetails: (record) => set({ recordDetails: record }),
   closeRecordDetails: () => set({ recordDetails: null }),
 

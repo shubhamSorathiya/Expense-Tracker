@@ -1,5 +1,6 @@
 import { IconButton } from '../ui/primitives';
 import { IconSettings } from '../ui/icons-ui';
+import { SyncBadge } from './SyncBadge';
 import { useDb } from '../../store/db';
 import { useSheets } from '../../store/ui';
 
@@ -21,7 +22,7 @@ export function ProfileHeader() {
   const openSettings = useSheets((s) => s.openSettings);
 
   return (
-    <header className="flex items-center gap-3 py-4">
+    <header className="flex items-center gap-2.5 py-4">
       <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-2 text-[15px] font-bold text-ink-2">
         {profile.avatar ? (
           <img src={profile.avatar} alt="" className="size-full object-cover" />
@@ -35,6 +36,7 @@ export function ProfileHeader() {
           {profile.name || 'there'}
         </div>
       </div>
+      <SyncBadge />
       <IconButton label="Settings" onClick={openSettings}>
         <IconSettings size={19} />
       </IconButton>

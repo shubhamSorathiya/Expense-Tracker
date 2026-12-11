@@ -88,3 +88,13 @@ export const IconGhost = (p: P) => (
     <circle cx="14.7" cy="10" r="1.1" fill="currentColor" stroke="none" />
   </Svg>
 );
+
+export const IconCloud = (p: P) => (
+  <Svg {...p}><path d="M7 19h10.5a3.5 3.5 0 0 0 .4-6.98A5.5 5.5 0 0 0 7.2 10.5 4.25 4.25 0 0 0 7 19Z" /></Svg>
+);
+export const IconCloudCheck = (p: P) => (
+  <Svg {...p}><path d="M7 18h9.5a3.5 3.5 0 0 0 .4-6.98A5.5 5.5 0 0 0 7.2 9.5 4.25 4.25 0 0 0 7 18Z" /><path d="M9.5 14.2l1.8 1.8 3.4-3.6" /></Svg>
+);
+export const IconCloudOff = (p: P) => (
+  <Svg {...p}><path d="M4 4l16 16" /><path d="M7 19h10a3.5 3.5 0 0 0 1.9-6.4" /><path d="M16.6 10.1A5.5 5.5 0 0 0 7.6 9.4 4.25 4.25 0 0 0 7 19" /></Svg>
+);

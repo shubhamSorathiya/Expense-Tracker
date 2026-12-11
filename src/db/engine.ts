@@ -103,26 +103,40 @@ export class Engine {
   }
 
   /**
-   * Run `fn` atomically. Any throw rolls the whole thing back.
+   * Run `fn` atomically.
    *
-   * Writes inside the transaction neither persist nor notify until it commits:
-   * seeding three hundred records should cost one image write and one React
-   * render, not three hundred of each.
+   * Re-entrant: a nested call joins the transaction already in progress
+   * rather than issuing a second BEGIN, which SQLite rejects outright. That
+   * matters because repository functions compose — deleting a record opens a
+   * transaction to write its tombstone, and a caller is free to wrap that in
+   * a transaction of its own.
+   *
+   * An inner failure still aborts the whole outer transaction, which is the
+   * semantic you want: a half-applied batch is worse than none.
+   *
+   * Writes inside the transaction neither persist nor notify until the
+   * outermost one commits, so seeding three hundred records costs one image
+   * write and one React render, not three hundred of each.
    */
   tx<T>(fn: () => T): T {
-    this.db.run('BEGIN');
+    const outermost = this.txDepth === 0;
+    if (outermost) this.db.run('BEGIN');
     this.txDepth += 1;
+
     let result: T;
     try {
       result = fn();
-      this.db.run('COMMIT');
     } catch (error) {
-      this.db.run('ROLLBACK');
       this.txDepth -= 1;
+      if (outermost) this.db.run('ROLLBACK');
       throw error;
     }
+
     this.txDepth -= 1;
-    this.markDirty();
+    if (outermost) {
+      this.db.run('COMMIT');
+      this.markDirty();
+    }
     return result;
   }
 

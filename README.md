@@ -13,6 +13,26 @@ npm run test       # 83 unit + integration tests
 npm run typecheck  # strict TypeScript, no implicit any, no unused
 ```
 
+## Backing up to Google Sheets
+
+Optional, free, and about five minutes to set up — see **SYNC.md**. The app
+stays local-first; the Sheet is a mirror that every change is pushed to, so a
+wiped or new device can pull the whole ledger back. No Google Cloud project,
+no OAuth, no API key: it talks to an Apps Script web app running inside your
+own Sheet (`google-apps-script/Code.gs`).
+
+What makes it correct rather than merely working:
+
+- **Per-row sync marks, not a clock cursor.** A row is dirty when
+  `updated_at > synced_at`. A high-water cursor cannot express that precisely:
+  with `>` it skips a row written in the same millisecond, and with `>=` it
+  re-sends the boundary row on every sync forever.
+- **Tombstones.** Deletes are logged in `deleted_rows`, so a deletion travels
+  between devices instead of the Sheet handing the record straight back.
+- **Fixed ids for the built-in collections**, so two devices recognise each
+  other's "Food & Dining" as one collection rather than colliding on the name.
+- **Last-write-wins**, with a local delete beating an equally-old incoming row.
+
 ## Deploying it
 
 See **DEPLOY.md**. Short version: drag `dist/` onto
